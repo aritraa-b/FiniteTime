@@ -1,5 +1,3 @@
-console.clear();
-
 // array of JavaScript supported languages for local dates (not definitive)
 const languageFlags = [
   { code: 'ar-SA', name: 'Arabic (Saudi Arabia)', flag: '🇸🇦' },
@@ -74,75 +72,71 @@ const submitDeathYear = document.getElementById('submit-death-year');
 const btnDeathDialogClose = document.getElementById('btn-death-dialog-close');
 const countdownTimer = document.getElementById('countdown-timer');
 
-// Show death year dialog on page load
+// Death-year dialog: valid range is next year up to the end of the year wheel (2100)
+const MIN_DEATH_YEAR = new Date().getFullYear() + 1;
+const MAX_DEATH_YEAR = 2100;
+deathYearInput.min = MIN_DEATH_YEAR;
+deathYearInput.max = MAX_DEATH_YEAR;
+deathYearInput.placeholder = `Enter year (${MIN_DEATH_YEAR}-${MAX_DEATH_YEAR})`;
+
+// Ticking sound, played once per second while the countdown runs
+const tickSound = new Audio('tick.mp3');
+let countdownIntervalId = null;
+
 window.addEventListener('load', () => {
   deathYearDialog.showModal();
 });
 
-// Handle death year submission
 submitDeathYear.addEventListener('click', () => {
-  const year = parseInt(deathYearInput.value);
-  if (year >= 2025 && year <= 2100) {
-    deathYear = year;
-    deathYearDialog.close();
-    updateCountdownTimer();
-    setInterval(updateCountdownTimer, 1000);
-  } else {
-    alert('Please enter a year between 2025 and 2100');
+  const year = Number.parseInt(deathYearInput.value, 10);
+  if (Number.isNaN(year) || year < MIN_DEATH_YEAR || year > MAX_DEATH_YEAR) {
+    alert(`Please enter a year between ${MIN_DEATH_YEAR} and ${MAX_DEATH_YEAR}`);
+    return;
   }
+  deathYear = year;
+  deathYearDialog.close();
+  drawClockFaces(); // re-draw so years from the death year onward are marked
+  updateCountdownTimer();
+  clearInterval(countdownIntervalId); // never run more than one timer
+  countdownIntervalId = setInterval(() => {
+    updateCountdownTimer();
+    tickSound.play().catch(() => {}); // ignore browsers that block audio
+  }, 1000);
 });
 
-// Handle death year dialog close
 btnDeathDialogClose.addEventListener('click', () => {
   deathYearDialog.close();
 });
 
-console.clear();
-
-// Load ticking sound
-const tickSound = new Audio('tick.mp3'); // Ensure 'tick.mp3' exists in your project folder
-
-// Show death year dialog on page load
-window.addEventListener('load', () => {
-  deathYearDialog.showModal();
-});
-
-// Handle death year submission
-submitDeathYear.addEventListener('click', () => {
-  const year = parseInt(deathYearInput.value);
-  if (year >= 2025 && year <= 2100) {
-    deathYear = year;
-    deathYearDialog.close();
-    updateCountdownTimer();
-    setInterval(() => {
-      updateCountdownTimer();
-      tickSound.play(); // Play tick sound every second
-    }, 1000);
-  } else {
-    alert('Please enter a year between 2025 and 2100');
+// Calendar-accurate time left until 1 January of the death year.
+// Whole years and days are counted on the calendar, so leap years are handled.
+function timeUntil(target, now = new Date()) {
+  if (target <= now) return null;
+  let years = target.getFullYear() - now.getFullYear();
+  let anchor = new Date(now);
+  anchor.setFullYear(now.getFullYear() + years);
+  if (anchor > target) {
+    years -= 1;
+    anchor = new Date(now);
+    anchor.setFullYear(now.getFullYear() + years);
   }
-});
+  let rest = target - anchor; // milliseconds left after whole years
+  const days = Math.floor(rest / 86400000); rest %= 86400000;
+  const hours = Math.floor(rest / 3600000); rest %= 3600000;
+  const minutes = Math.floor(rest / 60000); rest %= 60000;
+  const seconds = Math.floor(rest / 1000);
+  return { years, days, hours, minutes, seconds };
+}
 
-// Update countdown timer
 function updateCountdownTimer() {
   if (!deathYear) return;
-  
-  const now = new Date();
-  const deathDate = new Date(deathYear, 0, 1); // January 1st of death year
-  const timeLeft = deathDate - now;
-
-  if (timeLeft <= 0) {
+  const left = timeUntil(new Date(deathYear, 0, 1));
+  if (!left) {
     countdownTimer.textContent = "Time's up!";
     return;
   }
-
-  const years = Math.floor(timeLeft / (1000 * 60 * 60 * 24 * 365));
-  const days = Math.floor((timeLeft % (1000 * 60 * 60 * 24 * 365)) / (1000 * 60 * 60 * 24));
-  const hours = Math.floor((timeLeft % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
-  const minutes = Math.floor((timeLeft % (1000 * 60 * 60)) / (1000 * 60));
-  const seconds = Math.floor((timeLeft % (1000 * 60)) / 1000);
-
-  countdownTimer.textContent = `Time left: ${years}y ${days}d ${hours}h ${minutes}m ${seconds}s`;
+  countdownTimer.textContent =
+    `Time left: ${left.years}y ${left.days}d ${left.hours}h ${left.minutes}m ${left.seconds}s`;
 }
 
 
